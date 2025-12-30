@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tavşanlı Kodlama Atölyesi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Firebase nesnesini oluştur
+        window.Firebase = {
+            initializeApp,
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            onAuthStateChanged,
+            getFirestore,
+            collection,
+            addDoc,
+            doc
+        };
+    </script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+        }
+        h1, h2, h3, h4, h5, h6, .brand-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .blob-shape {
+            border-radius: 64% 36% 27% 73% / 55% 58% 42% 45%;
+        }
+        .gradient-text {
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- İKON TANIMLAMALARI (SVG PATHLERİ) ---
+        // Harici kütüphane bağımlılığını kaldırmak ve ikonların kesin çalışmasını sağlamak için
+        // tüm ikonlar buraya gömülmüştür.
+        
+        const ICONS = {
+            Rabbit: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <path d="M13 16a3 3 0 0 1 2.24 5" />
+                    <path d="M18 12h.01" />
+                    <path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L13 10" />
+                </svg>
+            ),
+            Menu: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+            ),
+            X: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            ),
+            Cpu: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+            ),
+            Code: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            ),
+            Smartphone: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+            ),
+            Bot: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+            ),
+            BrainCircuit: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M9 13a4.5 4.5 0 0 0 3-4"/></svg> 
+            ),
+            Puzzle: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M19.439 12.5a4.5 4.5 0 0 0-4.439-4.5V2h-5v6a4.5 4.5 0 0 0-9 0v9h6v-5a4.5 4.5 0 0 0 4.5-4.5Z"/><path d="M22 12h-2.561"/></svg>
+            ),
+            CheckCircle: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+            ),
+            Users: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            ),
+            Calendar: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+            ),
+            MapPin: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            ),
+            Phone: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            ),
+            Mail: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            ),
+            Instagram: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+            ),
+            ArrowRight: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            ),
+            Wifi: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></svg>
+            ),
+            WifiOff: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><line x1="2" x2="22" y1="2" y2="22"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M5 12.55a11 11 0 0 1 14.08 0"/></svg>
+            ),
+            MessageCircle: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>
+            )
+        };
+
+        const createLucideIcon = (iconName) => {
+            const IconComponent = ICONS[iconName];
+            if (!IconComponent) {
+                console.warn(`Icon ${iconName} not found in internal set.`);
+                return ICONS.X; // Yedek
+            }
+            return ({ size = 24, className = "", ...props }) => (
+                <IconComponent width={size} height={size} className={`lucide lucide-${iconName.toLowerCase()} ${className}`} {...props} />
+            );
+        };
+
+        // Kullanılan ikonları oluşturuyoruz
+        const Rabbit = createLucideIcon('Rabbit');
+        const Menu = createLucideIcon('Menu');
+        const X = createLucideIcon('X');
+        const Cpu = createLucideIcon('Cpu');
+        const Code = createLucideIcon('Code');
+        const Smartphone = createLucideIcon('Smartphone');
+        const Bot = createLucideIcon('Bot');
+        const BrainCircuit = createLucideIcon('BrainCircuit');
+        const Puzzle = createLucideIcon('Puzzle');
+        const CheckCircle = createLucideIcon('CheckCircle');
+        const Users = createLucideIcon('Users');
+        const Calendar = createLucideIcon('Calendar');
+        const MapPin = createLucideIcon('MapPin');
+        const Phone = createLucideIcon('Phone');
+        const Mail = createLucideIcon('Mail');
+        const Instagram = createLucideIcon('Instagram');
+        const ArrowRight = createLucideIcon('ArrowRight');
+        const Wifi = createLucideIcon('Wifi');
+        const WifiOff = createLucideIcon('WifiOff');
+        const MessageCircle = createLucideIcon('MessageCircle'); 
+
+
+        // --- Bileşenler ---
+
+        const Navbar = ({ toggleLoginModal }) => {
+            const [isOpen, setIsOpen] = useState(false);
+
+            return (
+                <nav className="bg-white shadow-sm sticky top-0 z-50">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="flex justify-between h-20">
+                            <div className="flex items-center">
+                                <a href="#" className="flex-shrink-0 flex items-center gap-2">
+                                    {/* Logo Görseli */}
+                                    <img src="tavsanlikodlama.png" alt="Tavşanlı Kodlama Logosu" className="h-12 w-auto object-contain" />
+                                    <span className="brand-font font-bold text-2xl text-gray-800">
+                                        tavşanlı<span className="text-orange-500">kodlama</span>
+                                    </span>
+                                </a>
+                            </div>
+                            
+                            {/* Desktop Menu */}
+                            <div className="hidden md:flex items-center space-x-8">
+                                <a href="#hakkimizda" className="text-gray-600 hover:text-orange-500 font-medium transition">Hakkımızda</a>
+                                <a href="#egitimler" className="text-gray-600 hover:text-orange-500 font-medium transition">Eğitimler</a>
+                                <a href="#neden-kodlama" className="text-gray-600 hover:text-orange-500 font-medium transition">Neden Kodlama?</a>
+                                <button 
+                                    onClick={toggleLoginModal}
+                                    className="text-orange-600 font-semibold hover:text-orange-700 transition flex items-center gap-1 border border-orange-200 px-4 py-2 rounded-full hover:bg-orange-50"
+                                >
+                                    <Users size={18} /> Veli Girişi
+                                </button>
+                                <a href="#on-kayit" className="bg-orange-500 text-white px-6 py-2.5 rounded-full font-bold hover:bg-orange-600 transition shadow-lg shadow-orange-200">
+                                    Ön Kayıt Ol
+                                </a>
+                            </div>
+
+                            {/* Mobile Menu Button */}
+                            <div className="md:hidden flex items-center">
+                                <button onClick={() => setIsOpen(!isOpen)} className="text-gray-600 hover:text-gray-900 focus:outline-none">
+                                    {isOpen ? <X size={28} /> : <Menu size={28} />}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Mobile Menu */}
+                    {isOpen && (
+                        <div className="md:hidden bg-white border-t border-gray-100 pb-4">
+                            <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 flex flex-col items-center">
+                                <a href="#hakkimizda" onClick={() => setIsOpen(false)} className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-orange-500">Hakkımızda</a>
+                                <a href="#egitimler" onClick={() => setIsOpen(false)} className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-orange-500">Eğitimler</a>
+                                <a href="#neden-kodlama" onClick={() => setIsOpen(false)} className="block px-3 py-2 text-base font-medium text-gray-700 hover:text-orange-500">Neden Kodlama?</a>
+                                <button onClick={() => { toggleLoginModal(); setIsOpen(false); }} className="w-full mt-2 text-orange-600 font-semibold py-2">Veli Girişi</button>
+                                <a href="#on-kayit" onClick={() => setIsOpen(false)} className="w-full mt-2 bg-orange-500 text-white px-6 py-3 rounded-xl font-bold text-center block">
+                                    Ön Kayıt Ol
+                                </a>
+                            </div>
+                        </div>
+                    )}
+                </nav>
+            );
+        };
+
+        const Hero = () => {
+            return (
+                <div className="relative bg-orange-50 overflow-hidden">
+                    <div className="max-w-7xl mx-auto">
+                        <div className="relative z-10 pb-8 bg-orange-50 sm:pb-16 md:pb-20 lg:max-w-2xl lg:w-full lg:pb-28 xl:pb-32">
+                            <main className="mt-10 mx-auto max-w-7xl px-4 sm:mt-12 sm:px-6 md:mt-16 lg:mt-20 lg:px-8 xl:mt-28">
+                                <div className="sm:text-center lg:text-left">
+                                    <div className="inline-flex items-center px-3 py-1 rounded-full border border-orange-200 bg-white text-orange-600 text-sm font-semibold mb-6 shadow-sm">
+                                        <span className="flex h-2 w-2 rounded-full bg-orange-500 mr-2"></span>
+                                        Yeni dönem kayıtları başladı!
+                                    </div>
+                                    <h1 className="text-4xl tracking-tight font-extrabold text-gray-900 sm:text-5xl md:text-6xl">
+                                        <span className="block xl:inline">Geleceğin Dili</span>{' '}
+                                        <span className="block text-orange-500 bg-gradient-to-r from-orange-500 to-amber-500 gradient-text text-transparent">Kodlama ile Tanışın</span>
+                                    </h1>
+                                    <p className="mt-3 text-base text-gray-500 sm:mt-5 sm:text-lg sm:max-w-xl sm:mx-auto md:mt-5 md:text-xl lg:mx-0">
+                                        7+ yaş öğrenciler için algoritmik düşünce, robotik kodlama ve yapay zeka atölyeleri. Çocuğunuz sadece teknolojiyi tüketen değil, üreten olsun.
+                                    </p>
+                                    <div className="mt-5 sm:mt-8 sm:flex sm:justify-center lg:justify-start">
+                                        <div className="rounded-md shadow">
+                                            <a href="#on-kayit" className="w-full flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-orange-500 hover:bg-orange-600 md:py-4 md:text-lg transition transform hover:-translate-y-1">
+                                                Hemen Başlayın
+                                            </a>
+                                        </div>
+                                        <div className="mt-3 sm:mt-0 sm:ml-3">
+                                            <a href="#egitimler" className="w-full flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-orange-700 bg-orange-100 hover:bg-orange-200 md:py-4 md:text-lg transition">
+                                                Eğitimleri İncele
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </main>
+                        </div>
+                    </div>
+                    <div className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-1/2 bg-orange-100 flex items-center justify-center">
+                        <img 
+                            className="h-56 w-full object-cover sm:h-72 md:h-96 lg:w-full lg:h-full opacity-90" 
+                            src="https://images.unsplash.com/photo-1517433367423-c7e5b0f35086?ixlib=rb-4.0.3&auto=format&fit=crop&w=1400&q=80" 
+                            alt="Çocuklar kodlama yapıyor" 
+                        />
+                        <div className="absolute inset-0 bg-orange-500 mix-blend-multiply opacity-10"></div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Features = () => {
+            const features = [
+                {
+                    title: "Problem Çözme",
+                    desc: "Algoritmik düşünce yapısı ile karşılaşılan sorunlara yaratıcı çözümler üretme yeteneği kazanırlar.",
+                    icon: <BrainCircuit className="text-blue-500" size={32} />
+                },
+                {
+                    title: "Analitik Düşünme",
+                    desc: "Olayları parçalara bölme, analiz etme ve neden-sonuç ilişkisi kurma becerileri gelişir.",
+                    icon: <Cpu className="text-purple-500" size={32} />
+                },
+                {
+                    title: "Geleceğin Meslekleri",
+                    desc: "Yazılım, yapay zeka ve robotik alanlarında erken yaşta temel atarak geleceğe hazırlanırlar.",
+                    icon: <Bot className="text-green-500" size={32} />
+                },
+                {
+                    title: "Yaratıcılık",
+                    desc: "Kendi oyunlarını, uygulamalarını ve robotlarını tasarlayarak hayal güçlerini somutlaştırırlar.",
+                    icon: <Puzzle className="text-amber-500" size={32} />
+                }
+            ];
+
+            return (
+                <div id="neden-kodlama" className="py-20 bg-white">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="text-center">
+                            <h2 className="text-base text-orange-600 font-semibold tracking-wide uppercase">Kazanımlar</h2>
+                            <p className="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 sm:text-4xl">
+                                Neden Çocuklar Kodlama Öğrenmeli?
+                            </p>
+                            <p className="mt-4 max-w-2xl text-xl text-gray-500 mx-auto">
+                                Kodlama sadece bilgisayar başında olmak değildir; düşünmeyi öğrenmektir.
+                            </p>
+                        </div>
+
+                        <div className="mt-16">
+                            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                                {features.map((feature, index) => (
+                                    <div key={index} className="pt-6">
+                                        <div className="flow-root bg-gray-50 rounded-2xl px-6 pb-8 h-full hover:shadow-lg transition duration-300 border border-gray-100">
+                                            <div className="-mt-6">
+                                                <div>
+                                                    <span className="inline-flex items-center justify-center p-3 bg-white rounded-xl shadow-md border border-gray-100">
+                                                        {feature.icon}
+                                                    </span>
+                                                </div>
+                                                <h3 className="mt-8 text-lg font-medium text-gray-900 tracking-tight">{feature.title}</h3>
+                                                <p className="mt-5 text-base text-gray-500">
+                                                    {feature.desc}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Courses = () => {
+            const courses = [
+                {
+                    title: "Temel Algoritma",
+                    desc: "Kodlamaya giriş için mantıksal düşünme ve akış şemaları.",
+                    age: "7-9 Yaş",
+                    icon: <BrainCircuit size={24} />,
+                    color: "bg-blue-100 text-blue-600"
+                },
+                {
+                    title: "Scratch ile Kodlama",
+                    desc: "Blok tabanlı kodlama ile kendi oyunlarını ve animasyonlarını yap.",
+                    age: "7-10 Yaş",
+                    icon: <Code size={24} />,
+                    color: "bg-orange-100 text-orange-600"
+                },
+                {
+                    title: "Lego WeDo 2.0",
+                    desc: "Temel robotik. Legoları motor ve sensörlerle canlandır.",
+                    age: "7-9 Yaş",
+                    icon: <Bot size={24} />,
+                    color: "bg-green-100 text-green-600"
+                },
+                {
+                    title: "Lego Spike Prime",
+                    desc: "İleri seviye robotik tasarımlar ve karmaşık problem çözümleri.",
+                    age: "10+ Yaş",
+                    icon: <Cpu size={24} />,
+                    color: "bg-yellow-100 text-yellow-600"
+                },
+                {
+                    title: "Arduino Atölyesi",
+                    desc: "Elektronik devreler ve C++ tabanlı kodlama ile prototipleme.",
+                    age: "11+ Yaş",
+                    icon: <Cpu size={24} />,
+                    color: "bg-teal-100 text-teal-600"
+                },
+                {
+                    title: "Python'a Giriş",
+                    desc: "Dünyanın en popüler metin tabanlı programlama dilini öğren.",
+                    age: "12+ Yaş",
+                    icon: <Code size={24} />,
+                    color: "bg-indigo-100 text-indigo-600"
+                },
+                {
+                    title: "Mobil Uygulama",
+                    desc: "AppInventor ile kendi Android uygulamalarını tasarla ve yayınla.",
+                    age: "10+ Yaş",
+                    icon: <Smartphone size={24} />,
+                    color: "bg-purple-100 text-purple-600"
+                },
+                {
+                    title: "Yapay Zeka (AI)",
+                    desc: "Görüntü işleme ve makine öğrenmesi araçları ile tanışma.",
+                    age: "11+ Yaş",
+                    icon: <BrainCircuit size={24} />,
+                    color: "bg-rose-100 text-rose-600"
+                }
+            ];
+
+            return (
+                <div id="egitimler" className="py-20 bg-gray-50">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="text-center mb-16">
+                            <h2 className="text-3xl font-extrabold text-gray-900 sm:text-4xl brand-font">
+                                Atölye Eğitimlerimiz
+                            </h2>
+                            <p className="mt-4 text-lg text-gray-500">
+                                Her yaş grubuna ve seviyeye uygun, uygulamalı eğitim müfredatımız.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {courses.map((course, idx) => (
+                                <div key={idx} className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 p-6 border border-gray-100 group">
+                                    <div className={`w-14 h-14 rounded-lg ${course.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+                                        {course.icon}
+                                    </div>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <span className="text-xs font-bold px-2 py-1 bg-gray-100 text-gray-600 rounded-full">{course.age}</span>
+                                    </div>
+                                    <h3 className="text-xl font-bold text-gray-900 mb-2">{course.title}</h3>
+                                    <p className="text-gray-500 text-sm mb-4">
+                                        {course.desc}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Gallery = () => {
+             // Not: Gerçek projede buraya atölye fotoğrafları gelecek.
+            return (
+                <div id="hakkimizda" className="py-20 bg-white overflow-hidden">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="lg:grid lg:grid-cols-2 lg:gap-8 items-center">
+                            <div className="mb-10 lg:mb-0">
+                                <h2 className="text-3xl font-extrabold text-gray-900 sm:text-4xl brand-font mb-4">
+                                    Hakkımızda
+                                </h2>
+                                <p className="text-lg text-gray-500 mb-6">
+                                    2018 yılından bu yana, 7 yılı aşkın tecrübemiz ve Tavşanlı'da alanında ilk ve tek olan uzman eğitmen kadromuzla çocuklarımızı geleceğe hazırlıyoruz. Misyonumuz, öğrencilerimize 21. yüzyılın temel yetkinliklerini kazandırmaktır.
+                                </p>
+                                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+                                    {[
+                                        'Problem Çözme',
+                                        'Analitik Düşünme',
+                                        'Bilgi İşlemsel Düşünme',
+                                        'Eleştirel Düşünme',
+                                        'Bilgi Okur-yazarlığı',
+                                        'Medya Okur-yazarlığı',
+                                        'İletişim',
+                                        'İnovasyon'
+                                    ].map((item, i) => (
+                                        <li key={i} className="flex items-center">
+                                            <div className="flex-shrink-0 mr-2">
+                                                <CheckCircle className="h-5 w-5 text-green-500" />
+                                            </div>
+                                            <p className="text-base text-gray-600">{item}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                            <div className="relative">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <img className="rounded-2xl shadow-lg transform translate-y-4" src="https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80" alt="Robotik kodlama" />
+                                    <img className="rounded-2xl shadow-lg" src="https://images.unsplash.com/photo-1596495578065-6e0763fa1178?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80" alt="Scratch kodlama" />
+                                </div>
+                                <div className="absolute -z-10 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-orange-100 rounded-full blur-3xl opacity-50"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const RegistrationForm = ({ db, user, appId, isOfflineMode }) => {
+            const [status, setStatus] = useState('idle'); // idle, submitting, success, error, permission-denied
+            const [lastFormData, setLastFormData] = useState(null); // Son gönderilen veriyi sakla
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                
+                setStatus('submitting');
+
+                const formData = new FormData(e.target);
+                const data = {
+                    parentName: formData.get('parent-name'),
+                    studentName: formData.get('student-name'),
+                    phone: formData.get('phone'),
+                    interest: formData.get('interest'),
+                    createdAt: new Date().toISOString(),
+                    status: 'new'
+                };
+                
+                setLastFormData(data); // WhatsApp linki için veriyi sakla
+
+                // Demo Modu (Offline) Kontrolü
+                if (isOfflineMode) {
+                    setTimeout(() => {
+                        console.warn("DEMO MODU: Firebase Auth etkin değil, veri tarayıcıda simüle edildi.");
+                        setStatus('success-offline');
+                    }, 1500);
+                    return;
+                }
+
+                if (!db || !user) {
+                    alert("Sistem şu anda bağlanamıyor, lütfen sayfayı yenileyiniz. (Kimlik doğrulama veya veritabanı hatası)");
+                    setStatus('idle');
+                    return;
+                }
+
+                try {
+                    const collectionRef = window.Firebase.collection(db, 'registrations');
+                    await window.Firebase.addDoc(collectionRef, data);
+                    
+                    setStatus('success');
+                    console.log("Veri veritabanına kaydedildi.");
+                } catch (error) {
+                    console.error("Kayıt hatası:", error);
+                    
+                    if (error.code === 'permission-denied') {
+                        console.error("YETKİ HATASI: Firestore kuralları yazmaya izin vermiyor. Lütfen 'Rules' sekmesini kontrol edin.");
+                        setStatus('permission-denied');
+                    } else if (error.code === 'not-found' || error.message.includes("project")) {
+                        console.error("VERİTABANI BULUNAMADI: Lütfen Firebase Konsolunda 'Firestore Database' oluşturduğunuzdan emin olun.");
+                        setStatus('error');
+                    } else {
+                        setStatus('error');
+                    }
+                }
+            };
+
+            // WhatsApp Link Oluşturucu
+            const getWhatsAppLink = () => {
+                if (!lastFormData) return "#";
+                const phone = "905055376937"; // Sizin numaranız
+                const text = `Merhaba, web sitesi üzerinden yeni bir ön kayıt oluşturdum.%0A%0A📄 *Veli:* ${lastFormData.parentName}%0A🎓 *Öğrenci:* ${lastFormData.studentName}%0A📞 *İletişim:* ${lastFormData.phone}%0A🤖 *İlgi Alanı:* ${lastFormData.interest}%0A%0ALütfen dönüş yapar mısınız?`;
+                return `https://wa.me/${phone}?text=${text}`;
+            };
+
+            return (
+                <div id="on-kayit" className="relative bg-orange-600">
+                    <div className="absolute inset-0">
+                        <img className="w-full h-full object-cover mix-blend-multiply opacity-20" src="https://images.unsplash.com/photo-1509062522246-3755977927d7?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80" alt="Arkaplan" />
+                        <div className="absolute inset-0 bg-orange-600 mix-blend-multiply" aria-hidden="true"></div>
+                    </div>
+                    <div className="relative max-w-7xl mx-auto py-16 px-4 sm:py-24 sm:px-6 lg:px-8 lg:flex lg:justify-between">
+                        <div className="lg:w-1/2">
+                            <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl brand-font">
+                                Bir An Önce Kodlama Dersine Katılın
+                            </h2>
+                            <p className="mt-4 text-lg text-orange-100">
+                                Çocuğunuzun kodlama dünyasına ilk adımını atması için formu doldurun, sizi arayıp bilgilendirelim ve seviyesine uygun sınıfı birlikte belirleyelim.
+                            </p>
+                            <div className="mt-8 flex items-center gap-4 text-white">
+                                <div className="flex -space-x-2">
+                                    <img className="inline-block h-10 w-10 rounded-full ring-2 ring-orange-600" src="https://randomuser.me/api/portraits/women/1.jpg" alt=""/>
+                                    <img className="inline-block h-10 w-10 rounded-full ring-2 ring-orange-600" src="https://randomuser.me/api/portraits/men/2.jpg" alt=""/>
+                                    <img className="inline-block h-10 w-10 rounded-full ring-2 ring-orange-600" src="https://randomuser.me/api/portraits/women/3.jpg" alt=""/>
+                                </div>
+                                <span className="font-medium">+100 Mutlu Veli</span>
+                            </div>
+                        </div>
+                        <div className="mt-10 lg:mt-0 lg:w-1/2 lg:pl-16">
+                            {status === 'success' || status === 'success-offline' ? (
+                                <div className="bg-white rounded-2xl p-8 text-center animate-pulse">
+                                    <CheckCircle className={`mx-auto h-16 w-16 ${status === 'success-offline' ? 'text-yellow-500' : 'text-green-500'} mb-4`} />
+                                    <h3 className="text-2xl font-bold text-gray-900">
+                                        {status === 'success-offline' ? 'Demo Kayıt Başarılı' : 'Kayıt Alındı!'}
+                                    </h3>
+                                    <p className="text-gray-500 mt-2 mb-6">
+                                        {status === 'success-offline' 
+                                            ? 'Demo modunda olduğunuz için veri kaydedilmedi.' 
+                                            : 'Bilgileriniz sistemimize ulaştı.'}
+                                    </p>
+                                    
+                                    {/* WhatsApp Butonu */}
+                                    <a 
+                                        href={getWhatsAppLink()} 
+                                        target="_blank" 
+                                        className="inline-flex items-center justify-center w-full px-4 py-3 bg-green-500 text-white font-bold rounded-xl hover:bg-green-600 transition mb-3 shadow-lg shadow-green-200"
+                                    >
+                                        <MessageCircle className="mr-2" size={20} />
+                                        WhatsApp ile Bildir
+                                    </a>
+                                    
+                                    <button onClick={() => setStatus('idle')} className="block w-full text-center mt-2 text-orange-600 font-medium hover:underline text-sm">
+                                        Yeni form doldur
+                                    </button>
+                                </div>
+                            ) : status === 'permission-denied' ? (
+                                <div className="bg-white rounded-2xl p-8 text-center">
+                                    <h3 className="text-xl font-bold text-red-600">Yetki Hatası</h3>
+                                    <p className="text-gray-600 mt-2">Veritabanı kuralları veri yazmayı engelliyor.</p>
+                                    <div className="text-xs text-left bg-gray-100 p-3 rounded mt-4 overflow-auto">
+                                        <p className="font-bold">Çözüm:</p>
+                                        <code className="block mt-1 text-blue-600">allow read, write: if true;</code>
+                                    </div>
+                                    <button onClick={() => setStatus('idle')} className="mt-6 text-orange-600 font-medium hover:underline">Tekrar Dene</button>
+                                </div>
+                            ) : status === 'error' ? (
+                                <div className="bg-white rounded-2xl p-8 text-center">
+                                    <h3 className="text-xl font-bold text-red-600">Bir Hata Oluştu</h3>
+                                    <p className="text-gray-500 mt-2">Kayıt yapılamadı. Lütfen internet bağlantınızı kontrol edin.</p>
+                                    <button onClick={() => setStatus('idle')} className="mt-6 text-orange-600 font-medium hover:underline">Tekrar Dene</button>
+                                </div>
+                            ) : (
+                                <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-y-6 bg-white rounded-2xl p-8 shadow-2xl relative">
+                                    {isOfflineMode && (
+                                        <div className="absolute top-0 right-0 bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded-bl-lg rounded-tr-lg">
+                                            Demo Modu
+                                        </div>
+                                    )}
+                                    <div>
+                                        <label htmlFor="parent-name" className="block text-sm font-medium text-gray-700">Veli Adı Soyadı</label>
+                                        <input type="text" required name="parent-name" id="parent-name" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 sm:text-sm p-3 border" placeholder="Adınız Soyadınız" />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="student-name" className="block text-sm font-medium text-gray-700">Öğrenci Adı ve Yaşı</label>
+                                        <input type="text" required name="student-name" id="student-name" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 sm:text-sm p-3 border" placeholder="Örn: Ali (9)" />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="phone" className="block text-sm font-medium text-gray-700">Telefon Numarası</label>
+                                        <input type="tel" required name="phone" id="phone" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 sm:text-sm p-3 border" placeholder="05XX XXX XX XX" />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="interest" className="block text-sm font-medium text-gray-700">İlgilendiğiniz Eğitim</label>
+                                        <select id="interest" name="interest" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 sm:text-sm p-3 border">
+                                            <option>Genel Bilgi Almak İstiyorum</option>
+                                            <option>Robotik (Lego)</option>
+                                            <option>Kodlama (Scratch/Python)</option>
+                                            <option>Mobil Uygulama / AI</option>
+                                            <option>Arduino</option>
+                                        </select>
+                                    </div>
+                                    <button type="submit" disabled={status === 'submitting'} className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 disabled:opacity-70 transition">
+                                        {status === 'submitting' ? 'Kaydediliyor...' : 'Ön Kayıt Oluştur'}
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Footer = ({ isOfflineMode }) => {
+            return (
+                <footer className="bg-gray-900 text-white">
+                    <div className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                            <div className="col-span-1">
+                                <div className="flex items-center gap-2 mb-4">
+                                    <img src="tavsanlikodlama.png" alt="Tavşanlı Kodlama Logosu" className="h-12 w-auto object-contain" />
+                                    <span className="brand-font font-bold text-2xl text-white">
+                                        tavşanlı<span className="text-orange-500">kodlama</span>
+                                    </span>
+                                </div>
+                                <p className="text-gray-400 text-sm">
+                                    Çocuklarımızı geleceğin teknolojisine bugünden hazırlıyoruz. 
+                                    Tavşanlı'nın en kapsamlı kodlama ve robotik atölyesi.
+                                </p>
+                            </div>
+                            <div className="col-span-1">
+                                <h3 className="text-lg font-semibold mb-4 text-orange-500">İletişim</h3>
+                                <ul className="space-y-3">
+                                    <li className="flex items-center gap-2 text-gray-300">
+                                        <MapPin size={18} />
+                                        <span>Moymul Mah. Tavşanlı/Kütahya</span>
+                                    </li>
+                                    <li className="flex items-center gap-2 text-gray-300">
+                                        <Phone size={18} />
+                                        <span>+90 505 537 69 37</span>
+                                    </li>
+                                    <li className="flex items-center gap-2 text-gray-300">
+                                        <Mail size={18} />
+                                        <span>bilgi@tavsanlikodlama.com</span>
+                                    </li>
+                                </ul>
+                            </div>
+                            <div className="col-span-1">
+                                <h3 className="text-lg font-semibold mb-4 text-orange-500">Takip Edin</h3>
+                                <div className="flex space-x-4">
+                                    <a href="https://www.instagram.com/tavsanlikodlama" className="text-gray-400 hover:text-white transition"><Instagram /> @tavsanlikodlama</a>
+                                    {/* Diğer sosyal medya ikonları buraya */}
+                                </div>
+                                <div className="mt-6 p-4 bg-gray-800 rounded-lg">
+                                    <p className="text-xs text-gray-400 mb-2">Veli Girişi Sistemi</p>
+                                    <div className="flex items-center gap-2 text-green-400 text-sm">
+                                        <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                                        Geliştirme aşamasında
+                                    </div>
+                                    <div className={`mt-2 flex items-center gap-2 text-xs ${isOfflineMode ? 'text-yellow-500' : 'text-green-500'}`}>
+                                        {isOfflineMode ? <WifiOff size={14} /> : <Wifi size={14} />}
+                                        {isOfflineMode ? 'Demo Modu (Bağlantı Yok)' : 'Sistem Çevrimiçi (Veritabanı Bağlı)'}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="mt-8 border-t border-gray-800 pt-8 text-center text-gray-400 text-sm">
+                            &copy; 2024 Tavşanlı Kodlama Atölyesi. Tüm hakları saklıdır.
+                        </div>
+                    </div>
+                </footer>
+            );
+        };
+
+        const LoginModal = ({ isOpen, onClose }) => {
+            if (!isOpen) return null;
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl relative animate-[fadeIn_0.3s_ease-out]">
+                        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                            <X size={24} />
+                        </button>
+                        <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4 text-orange-600">
+                            <Calendar size={32} />
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">Veli Takip Sistemi</h3>
+                        <p className="text-gray-500 mb-6">
+                            Öğrencinizin ders takibi, proje ilerlemeleri ve devamsızlık bilgisini görebileceğiniz panelimiz çok yakında hizmetinizde olacak!
+                        </p>
+                        <button onClick={onClose} className="w-full bg-gray-100 text-gray-800 font-bold py-3 rounded-xl hover:bg-gray-200 transition">
+                            Tamam, Anlaşıldı
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Ana Uygulama ---
+
+        const App = () => {
+            const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+            const [db, setDb] = useState(null);
+            const [user, setUser] = useState(null);
+            const [isOfflineMode, setOfflineMode] = useState(false);
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+            // Firebase Initialization
+            useEffect(() => {
+                const initFirebase = async () => {
+                    // KULLANICI_AYARLARI: Firebase yapılandırmanız tanımlandı.
+                    const userProvidedConfig = {
+                        apiKey: "AIzaSyAjUJHrBf5X5XIZAd0SZRbJKr4tXVyNWk8",
+                        authDomain: "tavsanlikodlama-62bb3.firebaseapp.com",
+                        projectId: "tavsanlikodlama-62bb3",
+                        storageBucket: "tavsanlikodlama-62bb3.firebasestorage.app",
+                        messagingSenderId: "565249817496",
+                        appId: "1:565249817496:web:cec88a1bd1b95f540849ed",
+                        measurementId: "G-HF8BQBCRR4"
+                    };
+
+                    // Eğer kullanıcı bilgilerini girdiyse onu kullan, yoksa Canvas ortamının config'ini kullan
+                    let configToUse;
+                    let isCustomConfig = false;
+
+                    if (userProvidedConfig.apiKey !== "BURAYA_API_KEY_GELECEK") {
+                        configToUse = userProvidedConfig;
+                        isCustomConfig = true;
+                    } else if (typeof __firebase_config !== 'undefined') {
+                        configToUse = JSON.parse(__firebase_config);
+                    }
+
+                    if (window.Firebase && configToUse && !db) {
+                        try {
+                            const app = window.Firebase.initializeApp(configToUse);
+                            const auth = window.Firebase.getAuth(app);
+                            const firestore = window.Firebase.getFirestore(app);
+                            
+                            setDb(firestore);
+
+                            // Kimlik Doğrulama (Auth) Mantığı - Fallback ile
+                            try {
+                                if (isCustomConfig) {
+                                    // Kullanıcı kendi Firebase'ini kullanıyor, Anonim giriş yapalım
+                                    await window.Firebase.signInAnonymously(auth);
+                                } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                    // Canvas ortamı
+                                    await window.Firebase.signInWithCustomToken(auth, __initial_auth_token);
+                                } else {
+                                    await window.Firebase.signInAnonymously(auth);
+                                }
+                            } catch (authError) {
+                                if (authError.code === 'auth/configuration-not-found' || authError.code === 'auth/admin-restricted-operation') {
+                                    console.warn("Firebase Auth henüz etkin değil. Demo modu başlatılıyor.");
+                                    setOfflineMode(true);
+                                } else {
+                                    throw authError; // Diğer hataları fırlat
+                                }
+                            }
+
+                            window.Firebase.onAuthStateChanged(auth, (u) => {
+                                setUser(u);
+                            });
+
+                        } catch (e) {
+                            console.error("Firebase init error:", e);
+                            setOfflineMode(true); // Genel başlatma hatasında da demo moda geç
+                        }
+                    }
+                };
+                
+                initFirebase();
+            }, [db]);
+
+            return (
+                <div className="min-h-screen bg-white">
+                    <Navbar toggleLoginModal={() => setIsLoginModalOpen(true)} />
+                    <Hero />
+                    <Features />
+                    <Courses />
+                    <Gallery />
+                    <RegistrationForm db={db} user={user} appId={appId} isOfflineMode={isOfflineMode} />
+                    <Footer isOfflineMode={isOfflineMode} />
+                    <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
